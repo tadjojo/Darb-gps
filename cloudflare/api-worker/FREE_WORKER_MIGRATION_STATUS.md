@@ -56,3 +56,13 @@
 ## Next safe action
 
 Create an isolated Supabase development branch only after the user explicitly approves the quoted hourly cost. Apply the staged migrations to that branch, run the RPC permission/tenant-isolation integration suite, then configure the staging Worker to use the branch credentials and run Flutter-to-Worker end-to-end tests. Delete the temporary branch after validation if ongoing compute is not required.
+
+
+## Free-only continuation — 2026-11-28
+
+- User selected a zero-additional-cost approach. No Supabase paid branch or other paid resource will be created.
+- The staging branch now includes `test/supabase-migration-security.test.mjs`, a static guardrail over every staged SQL migration. It checks that each detected `SECURITY DEFINER` function pins `search_path` and has an explicit `REVOKE ALL ON FUNCTION ... FROM PUBLIC` statement, and that the expected RPC groups are present.
+- Worker validation run [46178968917](https://github.com/tadjojo/Darb-gps/actions/runs/46178968917) passed: **70 tests passed, 0 failed**, and Wrangler dry-run validation succeeded.
+- This is static SQL guardrail coverage plus Worker mock/unit tests; it is not a live PostgreSQL execution test. The repository currently has no `supabase/config.toml` or complete baseline schema migrations, so a clean-room Supabase CLI database cannot yet be recreated solely from the checked-in migration history. Do not claim full local database integration until that baseline is supplied or reconstructed safely.
+- The live Supabase project remains read-only and unchanged. Production schema migrations, PR merge, main branch, frontend Worker, and Flutter production API base remain untouched.
+- **Next free-only engineering step:** reconstruct a reproducible local Supabase/Postgres test baseline from the existing schema definition and role/function dependencies, then run all staged migrations and authorization/tenant-isolation scenarios against that disposable local database. Use only ephemeral CI containers/local Docker; no paid branch, no production writes.

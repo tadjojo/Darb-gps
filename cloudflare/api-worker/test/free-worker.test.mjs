@@ -31,6 +31,43 @@ test("readiness only confirms configured settings, not database connectivity", a
   assert.match(payload.note, /no database connectivity test/);
 });
 
+test("database health probe reports missing service role configuration", async () => {
+  const res = await worker.fetch(new Request("https://worker.test/api/v1/health/database"), env);
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).status, "not_configured");
+});
+
+test("database health probe performs a service-role Supabase REST query", async () => {
+  const originalFetch = globalThis.fetch;
+  let calledUrl = "";
+  let calledHeaders;
+  globalThis.fetch = async (input, init = {}) => {
+    calledUrl = String(input);
+    calledHeaders = new Headers(init.headers);
+    return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const probeEnv = { ...env, SUPABASE_SERVICE_ROLE_KEY: "server-only-service-role-key" };
+    const res = await worker.fetch(new Request("https://worker.test/api/v1/health/database"), probeEnv);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).status, "connected");
+    assert.match(calledUrl, /\\/rest\\/v1\\/organizations\\?select=id&limit=0$/);
+    assert.equal(calledHeaders.get("apikey"), "server-only-service-role-key");
+    assert.equal(calledHeaders.get("Authorization"), "Bearer server-only-service-role-key");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("database health probe hides upstream errors", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("sensitive upstream details", { status: 500 });
+  try {
+    const probeEnv = { ...env, SUPABASE_SERVICE_ROLE_KEY: "server-only-service-role-key" };
+    const res = await worker.fetch(new Request("https://worker.test/api/v1/health/database"), probeEnv);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { status: "disconnected", service: "darb-gps-api", database: "unavailable", upstreamStatus: 500 });
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("CORS denies unapproved origins", async () => {
   const res = await worker.fetch(new Request("https://worker.test/api/v1/health/live", {
     headers: { Origin: "https://malicious.example" },

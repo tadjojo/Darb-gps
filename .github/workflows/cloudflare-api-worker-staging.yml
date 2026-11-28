@@ -53,7 +53,7 @@ jobs:
         run: |
           # GitHub secrets pasted from dashboards can contain invisible CR/LF characters.
           # Strip only line endings and surrounding whitespace; never print secret values.
-          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          normalize_secret() { printf '%s' "$1" | tr -d '[:space:]'; }
           export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
           export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
           SUPABASE_URL="$(normalize_secret "$SUPABASE_URL")"
@@ -67,7 +67,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       - name: Configure staging Worker secret
         run: |
-          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          normalize_secret() { printf '%s' "$1" | tr -d '[:space:]'; }
           export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
           export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
           SUPABASE_SERVICE_ROLE_KEY="$(normalize_secret "$SUPABASE_SERVICE_ROLE_KEY")"
@@ -79,7 +79,7 @@ jobs:
 
       - name: Smoke-test deployed Worker liveness and configuration readiness
         run: |
-          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          normalize_secret() { printf '%s' "$1" | tr -d '[:space:]'; }
           export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
           export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
           subdomain=$(curl --fail --silent --show-error \

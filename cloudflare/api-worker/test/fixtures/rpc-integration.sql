@@ -79,4 +79,21 @@ BEGIN
   END IF;
 END $$;
 
+
+-- Exercise the server-only tracker credential path under the actual service_role.
+SET ROLE service_role;
+DO $
+DECLARE profile jsonb; ingested jsonb; credential text := repeat('a',64);
+BEGIN
+  profile := public.darb_api_get_gps_tracker_profile(credential);
+  IF profile->>'protocol' <> 'json' THEN RAISE EXCEPTION 'tracker profile lookup failed'; END IF;
+  ingested := public.darb_api_ingest_gps_tracker(
+    credential,'json',31.955,35.915,18,NULL,now(),gen_random_uuid(),false
+  );
+  IF coalesce((ingested->>'accepted')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'service-role tracker ingestion failed';
+  END IF;
+END $;
+RESET ROLE;
+
 SELECT 'DARB GPS PostgreSQL integration assertions passed' AS result;

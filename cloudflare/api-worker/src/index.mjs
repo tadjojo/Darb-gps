@@ -305,6 +305,30 @@ export default {
       }, configured ? 200 : 503, headers);
     }
 
+    if (url.pathname === "/api/v1/health/database" && request.method === "GET") {
+      if (!serviceConfigured(env)) {
+        return json({ status: "not_configured", service: "darb-gps-api", database: "unknown" }, 503, headers);
+      }
+      try {
+        const probeUrl = new URL("/rest/v1/organizations?select=id&limit=0", env.SUPABASE_URL);
+        const probe = await fetch(probeUrl, {
+          method: "GET",
+          headers: {
+            "apikey": env.SUPABASE_SERVICE_ROLE_KEY,
+            "Authorization": `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+            "Accept": "application/json",
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!probe.ok) {
+          return json({ status: "disconnected", service: "darb-gps-api", database: "unavailable", upstreamStatus: probe.status }, 503, headers);
+        }
+        return json({ status: "connected", service: "darb-gps-api", database: "reachable", probe: "organizations" }, 200, headers);
+      } catch {
+        return json({ status: "disconnected", service: "darb-gps-api", database: "unavailable" }, 503, headers);
+      }
+    }
+
     // Authenticated API traffic is limited by a hash of its bearer token. Hardware
     // gateways use the dedicated credential limiter below instead.
     const authHeader = request.headers.get("Authorization") || "";

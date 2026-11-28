@@ -59,6 +59,8 @@ jobs:
           SUPABASE_URL="$(normalize_secret "$SUPABASE_URL")"
           SUPABASE_PUBLISHABLE_KEY="$(normalize_secret "$SUPABASE_PUBLISHABLE_KEY")"
           test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          # Fail safely before Wrangler if a secret still contains non-header characters.
+          node -e 'const t=process.env.CLOUDFLARE_API_TOKEN||""; if (!t || /[^\x21-\x7E]/.test(t)) { console.error("Cloudflare API token is empty or contains invalid HTTP-header characters after normalization."); process.exit(1); }'
           npx wrangler deploy --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_PUBLISHABLE_KEY:$SUPABASE_PUBLISHABLE_KEY"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

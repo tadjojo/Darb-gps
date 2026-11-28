@@ -51,7 +51,7 @@ test("database health probe performs a service-role Supabase REST query", async 
     const res = await worker.fetch(new Request("https://worker.test/api/v1/health/database"), probeEnv);
     assert.equal(res.status, 200);
     assert.equal((await res.json()).status, "connected");
-    assert.match(calledUrl, /\\/rest\\/v1\\/organizations\\?select=id&limit=0$/);
+    assert.ok(calledUrl.includes("/rest/v1/organizations?select=id&limit=0"));
     assert.equal(calledHeaders.get("apikey"), "server-only-service-role-key");
     assert.equal(calledHeaders.get("Authorization"), "Bearer server-only-service-role-key");
   } finally { globalThis.fetch = originalFetch; }

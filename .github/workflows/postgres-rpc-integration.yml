@@ -69,8 +69,8 @@ jobs:
             supabase/migrations/20261126060000_add_cloudflare_org_latest_locations_rpc.sql
             supabase/migrations/20261126061000_add_cloudflare_organization_list_rpc.sql
           )
-          for migration in "\${migrations[@]}"; do
-            echo "::group::Apply \${migration}"
+          for migration in "${migrations[@]}"; do
+            echo "::group::Apply ${migration}"
             psql -v ON_ERROR_STOP=1 -f "$migration"
             echo "::endgroup::"
           done

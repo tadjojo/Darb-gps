@@ -50,14 +50,28 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       - name: Deploy staging Worker with Supabase configuration
-        run: npx wrangler deploy --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_PUBLISHABLE_KEY:$SUPABASE_PUBLISHABLE_KEY"
+        run: |
+          # GitHub secrets pasted from dashboards can contain invisible CR/LF characters.
+          # Strip only line endings and surrounding whitespace; never print secret values.
+          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
+          export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
+          SUPABASE_URL="$(normalize_secret "$SUPABASE_URL")"
+          SUPABASE_PUBLISHABLE_KEY="$(normalize_secret "$SUPABASE_PUBLISHABLE_KEY")"
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler deploy --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_PUBLISHABLE_KEY:$SUPABASE_PUBLISHABLE_KEY"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       - name: Configure staging Worker secret
-        run: printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+        run: |
+          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
+          export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
+          SUPABASE_SERVICE_ROLE_KEY="$(normalize_secret "$SUPABASE_SERVICE_ROLE_KEY")"
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -65,6 +79,9 @@ jobs:
 
       - name: Smoke-test deployed Worker liveness and configuration readiness
         run: |
+          normalize_secret() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          export CLOUDFLARE_API_TOKEN="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
+          export CLOUDFLARE_ACCOUNT_ID="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
           subdomain=$(curl --fail --silent --show-error \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" \

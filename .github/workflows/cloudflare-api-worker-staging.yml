@@ -49,6 +49,35 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Verify Cloudflare token and target account before deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          normalize_secret() { printf '%s' "$1" | tr -d '[:space:]'; }
+          token="$(normalize_secret "$CLOUDFLARE_API_TOKEN")"
+          account="$(normalize_secret "$CLOUDFLARE_ACCOUNT_ID")"
+          verify_file="$(mktemp)"
+          account_file="$(mktemp)"
+          trap 'rm -f "$verify_file" "$account_file"' EXIT
+          verify_code=$(curl --silent --show-error -o "$verify_file" -w '%{http_code}' \\
+            -H "Authorization: Bearer $token" \\
+            https://api.cloudflare.com/client/v4/user/tokens/verify)
+          if [ "$verify_code" != "200" ] || ! node -e 'const j=require(process.argv[1]); if(!j.success || j.result?.status!=="active") process.exit(1)' "$verify_file"; then
+            echo "Cloudflare token verification failed or token is not active. Replace CLOUDFLARE_API_TOKEN with a newly created active token." >&2
+            exit 1
+          fi
+          echo "Cloudflare API token is active."
+          account_code=$(curl --silent --show-error -o "$account_file" -w '%{http_code}' \\
+            -H "Authorization: Bearer $token" \\
+            "https://api.cloudflare.com/client/v4/accounts/$account")
+          if [ "$account_code" != "200" ] || ! node -e 'const j=require(process.argv[1]); if(!j.success || !j.result?.id) process.exit(1)' "$account_file"; then
+            echo "Cloudflare token cannot read the configured account. Check CLOUDFLARE_ACCOUNT_ID and grant Account Settings: Read for that same account." >&2
+            exit 1
+          fi
+          echo "Cloudflare token can access the configured account."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy staging Worker with Supabase configuration
         run: |
           # GitHub secrets pasted from dashboards can contain invisible CR/LF characters.

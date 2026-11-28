@@ -120,8 +120,23 @@ jobs:
           test -n "$subdomain"
           api_url="https://darb-gps-free-api-staging.$subdomain.workers.dev"
           curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$api_url/api/v1/health/live"
-          readiness=$(curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$api_url/api/v1/health/ready")
-          echo "$readiness" | node -e "let d=\"\";process.stdin.on(\"data\",c=>d+=c).on(\"end\",()=>{const j=JSON.parse(d);if(j.status!==\"ready\"||j.supabaseConfigured!==true||j.serviceRoleConfigured!==true){console.error(\"Worker readiness failed: Supabase configuration or service role secret is missing\");process.exit(1)}console.log(\"Worker readiness configuration and service-role secret passed (connectivity is not tested)\")})"
+          readiness=""
+          ready=false
+          for attempt in 1 2 3 4 5 6; do
+            readiness=$(curl --silent --show-error "$api_url/api/v1/health/ready" || true)
+            if echo "$readiness" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const j=JSON.parse(d);process.exit(j.status==="ready"&&j.supabaseConfigured===true&&j.serviceRoleConfigured===true?0:1)}catch{process.exit(1)}})'; then
+              ready=true
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            echo "Readiness diagnostics (safe booleans only):"
+            echo "$readiness" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const j=JSON.parse(d);console.error(JSON.stringify({status:j.status,supabaseConfigured:j.supabaseConfigured,serviceRoleConfigured:j.serviceRoleConfigured}))}catch{console.error("Readiness endpoint did not return JSON")}})'
+            echo "Worker is deployed, but Supabase configuration readiness has not passed." >&2
+            exit 1
+          fi
+          echo "Worker readiness configuration and service-role secret passed (connectivity is not tested)"
           echo "Staging Worker liveness and configuration readiness passed at $api_url"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

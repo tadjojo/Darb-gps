@@ -66,3 +66,12 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - This is static SQL guardrail coverage plus Worker mock/unit tests; it is not a live PostgreSQL execution test. The repository currently has no `supabase/config.toml` or complete baseline schema migrations, so a clean-room Supabase CLI database cannot yet be recreated solely from the checked-in migration history. Do not claim full local database integration until that baseline is supplied or reconstructed safely.
 - The live Supabase project remains read-only and unchanged. Production schema migrations, PR merge, main branch, frontend Worker, and Flutter production API base remain untouched.
 - **Next free-only engineering step:** reconstruct a reproducible local Supabase/Postgres test baseline from the existing schema definition and role/function dependencies, then run all staged migrations and authorization/tenant-isolation scenarios against that disposable local database. Use only ephemeral CI containers/local Docker; no paid branch, no production writes.
+
+
+## Disposable PostgreSQL integration harness — 2026-11-28
+
+- Added `.github/workflows/postgres-rpc-integration.yml`: a GitHub Actions PostgreSQL 16 service container; no Supabase branch, external database, production connection, or paid hosting is used.
+- Added `test/fixtures/postgres-base-schema.sql`: minimal synthetic DARB schema and auth.uid() shim. It contains no copied production records and is created afresh for each CI run.
+- Added `test/fixtures/rpc-integration.sql`: end-to-end SQL assertions for organization/vehicle provisioning, tenant membership, mobile device enrollment, location ingest and duplicate-event idempotency, speed alert generation, organization listing, viewer write denial, and RPC grants.
+- The first harness attempt exposed an escaped shell-variable expansion in the workflow; corrected in commit `ac542129727bd77112ec318fb765c9f6d139785a`. Its rerun is tracked at [run 46179307503](https://github.com/tadjojo/Darb-gps/actions/runs/46179307503).
+- The fixture is intentionally a focused synthetic schema, not a complete Supabase Auth/PostgREST clone. Passing this workflow will prove the staged SQL executes and the covered PostgreSQL RPC flows work on PostgreSQL 16; it will not replace final Supabase platform integration testing.

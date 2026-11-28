@@ -16,8 +16,8 @@ test('all staged SECURITY DEFINER functions pin search_path', () => {
     const definition = sql.slice(match.index, end + 3);
     if (/SECURITY\s+DEFINER/i.test(definition)) definers.push({ name: match[1], definition });
   }
-  assert.ok(definers.length > 0, 'expected SECURITY DEFINER functions in staged migrations');
-  for (const fn of definers) assert.match(fn.definition, /SET\s+search_path\s*=/i, \`\${fn.name} must pin search_path\`);
+  assert.ok(definers.length > 0);
+  for (const fn of definers) assert.match(fn.definition, /SET\s+search_path\s*=/i, fn.name + ' must pin search_path');
 });
 
 test('all staged SECURITY DEFINER functions revoke default PUBLIC execution', () => {
@@ -32,12 +32,12 @@ test('all staged SECURITY DEFINER functions revoke default PUBLIC execution', ()
   for (const name of names) {
     const escaped = name.replace('.', '\\.');
     const revokePattern = new RegExp('REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+' + escaped + '\\s*\\(', 'i');
-    assert.match(sql, revokePattern, \`\${name} must revoke default PUBLIC execute\`);
+    assert.match(sql, revokePattern, name + ' must revoke default PUBLIC execute');
   }
 });
 
 test('staged migration set contains the core Cloudflare RPC groups', () => {
-  assert.ok(migrationFiles.length >= 10, 'migration directory unexpectedly incomplete');
+  assert.ok(migrationFiles.length >= 10);
   assert.match(sql, /darb_api_create_organization/i);
   assert.match(sql, /darb_api_ingest_gps_tracker/i);
   assert.match(sql, /darb_api_list_alerts/i);

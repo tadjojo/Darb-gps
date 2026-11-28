@@ -1,6 +1,6 @@
 # Cloudflare Workers Free migration — staging prototype
 
-**Status:** Draft PR #46. Not deployed. Production API and main branch remain unchanged.
+**Status:** Draft PR #46. The dedicated Cloudflare staging Worker is deployed and health-checked. Production API, frontend Worker, main branch, and production database schema remain unchanged.
 
 ## Included in the staging branch
 - Worker-native liveness/readiness, Supabase Auth login/refresh/logout, and minimal authenticated profile route.
@@ -36,3 +36,23 @@
 - Readiness confirms required config values exist, not live Supabase connectivity.
 - Realtime fan-out is replaced by 10-second polling; update latency and request volume differ.
 - No Worker deployment or production DB schema change has been performed by this migration work.
+
+
+## Verified continuation status — 2026-11-28
+
+- Cloudflare staging Worker: `https://darb-gps-free-api-staging.tadjojo.workers.dev`.
+- GitHub Actions deployment run: [46177765247](https://github.com/tadjojo/Darb-gps/actions/runs/46177765247) — successful.
+- Worker liveness and configuration checks passed. The `/api/v1/health/database` probe successfully reached the Supabase REST API using the server-side service-role secret; the secret is not returned to clients or printed in logs.
+- Worker test suite: 67 passed, 0 failed.
+- Flutter Android CI: successful; three debug APK ABI artifacts uploaded in [run 46177769827](https://github.com/tadjojo/Darb-gps/actions/runs/46177769827).
+- Flutter iOS simulator CI: successful; unsigned simulator app artifact uploaded in [run 46177769905](https://github.com/tadjojo/Darb-gps/actions/runs/46177769905).
+- The linked Supabase account currently lists one project, `Darb-gps` (`xeycefzktjhnrgkcxhvx`), and no development branches.
+- Read-only inspection of the live migration history shows it currently ends at `20261123152232_add_gps_device_protocol_profiles`. The Cloudflare RPC migrations dated 2026-11-25 and 2026-11-26 remain absent from live migration history. A read-only catalog query also returned no `darb_api_*` RPC functions.
+- The staged SQL definitions were statically reviewed: all inspected functions declare a fixed search_path. Functions that intentionally authenticate hardware credentials or execute trigger/helper work do not all use `auth.uid()`; their credential checks, execute grants, and role boundaries still require isolated database integration review before rollout.
+- **Hard gate:** Do not apply these migrations to the live `Darb-gps` database. A separate Supabase development branch/project is required to validate the RPC schema end-to-end. No branch currently exists. Supabase quoted branch compute at USD 0.01344/hour; no branch was created and no cost was incurred.
+- The Flutter app default API endpoint remains the existing `darb-gps-new` hostname. Do not change it to staging or production until authenticated end-to-end tests pass.
+- PR #46 remains open and Draft; do not merge it or change production without explicit approval.
+
+## Next safe action
+
+Create an isolated Supabase development branch only after the user explicitly approves the quoted hourly cost. Apply the staged migrations to that branch, run the RPC permission/tenant-isolation integration suite, then configure the staging Worker to use the branch credentials and run Flutter-to-Worker end-to-end tests. Delete the temporary branch after validation if ongoing compute is not required.

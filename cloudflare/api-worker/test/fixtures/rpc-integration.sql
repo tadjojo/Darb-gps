@@ -4,13 +4,14 @@
 \set ON_ERROR_STOP on
 INSERT INTO auth.users(id,email) VALUES
  ('00000000-0000-4000-8000-000000000001','owner@example.test'),
- ('00000000-0000-4000-8000-000000000002','viewer@example.test');
+ ('00000000-0000-4000-8000-000000000002','viewer@example.test'),
+ ('00000000-0000-4000-8000-000000000003','outsider@example.test');
 
 DO $$
 DECLARE
   org jsonb; vehicle jsonb; device jsonb; result jsonb; first_event uuid := '10000000-0000-4000-8000-000000000001';
   second_event uuid := '10000000-0000-4000-8000-000000000002'; owner_id uuid := '00000000-0000-4000-8000-000000000001';
-  viewer_id uuid := '00000000-0000-4000-8000-000000000002'; vehicle_id uuid; mobile_id uuid; alerts jsonb;
+  viewer_id uuid := '00000000-0000-4000-8000-000000000002'; outsider_id uuid := '00000000-0000-4000-8000-000000000003'; vehicle_id uuid; mobile_id uuid; alerts jsonb; outsider_org jsonb;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub',owner_id::text,false);
   org := public.darb_api_create_organization('Integration Test Fleet');
@@ -42,6 +43,19 @@ BEGIN
   IF jsonb_array_length(alerts) < 1 THEN RAISE EXCEPTION 'speed-limit alert was not generated'; END IF;
   result := public.darb_api_list_organizations();
   IF jsonb_array_length(result) <> 1 THEN RAISE EXCEPTION 'organization list did not return caller organization'; END IF;
+
+  -- Create a second tenant, then verify the first tenant cannot enumerate it.
+  PERFORM set_config('request.jwt.claim.sub',outsider_id::text,false);
+  outsider_org := public.darb_api_create_organization('Outsider Tenant');
+  IF outsider_org->>'id' IS NULL THEN RAISE EXCEPTION 'outsider organization creation failed'; END IF;
+  PERFORM set_config('request.jwt.claim.sub',owner_id::text,false);
+  result := public.darb_api_list_organizations();
+  IF jsonb_array_length(result) <> 1 THEN RAISE EXCEPTION 'cross-tenant organization leakage detected'; END IF;
+  BEGIN
+    PERFORM public.darb_api_list_vehicles((outsider_org->>'id')::uuid);
+    RAISE EXCEPTION 'owner unexpectedly listed outsider tenant vehicles';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 
   PERFORM set_config('request.jwt.claim.sub',viewer_id::text,false);
   result := public.darb_api_list_vehicles((org->>'id')::uuid);

@@ -93,7 +93,7 @@ BEGIN
   IF coalesce((ingested->>'accepted')::boolean,false) IS NOT TRUE THEN
     RAISE EXCEPTION 'service-role tracker ingestion failed';
   END IF;
-END ;
+END $$;
 RESET ROLE;
 
 SELECT 'DARB GPS PostgreSQL integration assertions passed' AS result;

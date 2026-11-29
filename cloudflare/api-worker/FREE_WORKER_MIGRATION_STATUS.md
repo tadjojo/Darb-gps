@@ -88,3 +88,13 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - This proves staging deployment and health/database connectivity, not authenticated end-to-end validation of every API route or Flutter client workflow.
 - Production API URL, production frontend Worker, main branch, live Supabase schema, and PR #46 merge state remain unchanged.
 - Next gate: execute authenticated staging API contract tests against a dedicated test identity and isolated test organization/vehicle; do not use or mutate production customer data. Verify auth, organization/vehicle membership, mobile ingest/history, hardware credential lifecycle, and alert rules before any client cutover.
+
+
+## Latest branch CI verification — 2026-11-29
+
+- Commit `8d3e64e0c337899c18272aa4cea460786933f9b6` triggered fresh branch validation.
+- Cloudflare Worker Validation run [46270716522](https://github.com/tadjojo/Darb-gps/actions/runs/46270716522) passed: **73 tests passed, 0 failed**; Wrangler 4.50.0 dry-run succeeded. The generated bundle was 59.06 KiB (10.38 KiB gzip) and included the three configured rate-limit bindings.
+- Android CI run [46270716542](https://github.com/tadjojo/Darb-gps/actions/runs/46270716542) passed, including Dart analysis, Flutter tests, debug APK build, and artifact upload.
+- Web validation, Web Checks, static dashboard validation, and the legacy Production API Smoke Test also completed successfully in the same commit's workflow batch. The legacy smoke test is only a baseline check; it does not validate the Cloudflare Worker API routes.
+- iOS simulator run [46270716497](https://github.com/tadjojo/Darb-gps/actions/runs/46270716497) had passed Dart analysis and Flutter tests; the simulator build was still running when this note was recorded. Do not mark iOS build complete until the workflow reports success.
+- These CI checks do not close the authenticated staging API / Flutter end-to-end gate. Staging still points at the existing Supabase project; do not create or mutate test organizations/devices there. Continue with mock-based contract coverage and the disposable PostgreSQL harness until a genuinely isolated zero-cost test database is available.

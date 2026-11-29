@@ -64,10 +64,10 @@ jobs:
       - name: Smoke-test Pages staging preview and assets
         run: |
           preview_url="https://staging.darb-gps-web-staging.pages.dev"
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$preview_url/" -o /tmp/darb-preview.html
+          curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 120 "$preview_url/" -o /tmp/darb-preview.html
           grep -q "دَرْب GPS" /tmp/darb-preview.html
           for asset in app.js styles.css dashboard-help.html; do
-            curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-connrefused "$preview_url/$asset" -o "/tmp/darb-$asset"
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 120 "$preview_url/$asset" -o "/tmp/darb-$asset"
             test -s "/tmp/darb-$asset"
           done
           echo "Static dashboard preview and assets are responding: $preview_url"

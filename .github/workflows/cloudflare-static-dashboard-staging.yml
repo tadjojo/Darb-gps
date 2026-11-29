@@ -1,6 +1,9 @@
 name: Deploy DARB GPS static dashboard to Cloudflare Pages (staging)
 
 on:
+  push:
+    branches:
+      - cloudflare-free-api-migration-next
   workflow_dispatch:
     inputs:
       confirm_staging_deploy:
@@ -14,7 +17,7 @@ permissions:
 
 jobs:
   deploy-static-preview:
-    if: inputs.confirm_staging_deploy == true
+    if: github.event_name == 'push' || inputs.confirm_staging_deploy == true
     runs-on: ubuntu-latest
     environment: cloudflare-staging
     steps:

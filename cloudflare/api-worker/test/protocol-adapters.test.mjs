@@ -49,3 +49,14 @@ test("NMEA RMC adapter rejects invalid paired UTC timestamp without ingesting",a
  globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({protocol:"nmea",timezone_offset_minutes:0}),{status:200});};
  try{const raw=sentence("GPRMC,100000.00,A,3157.234,N,03554.123,E,10.0,90.0,251126,,,A");const res=await worker.fetch(new Request("https://worker.test/api/v1/device-gateway/ingest/nmea",{method:"POST",headers:auth,body:JSON.stringify({sentence:raw,pairedUtcTimestamp:"not-a-date"})}),env);assert.equal(res.status,400);assert.equal(calls,0);}finally{globalThis.fetch=old;}
 });
+
+
+test("CORS preflight allows configured frontend and rejects unlisted origin",async()=>{
+ const allowed=await worker.fetch(new Request("https://worker.test/api/v1/health/live",{method:"OPTIONS",headers:{Origin:"https://darb-gps-web-2026.tadjojo.workers.dev","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"authorization,content-type"}}),env);
+ assert.equal(allowed.status,204);
+ assert.equal(allowed.headers.get("Access-Control-Allow-Origin"),"https://darb-gps-web-2026.tadjojo.workers.dev");
+ assert.match(allowed.headers.get("Access-Control-Allow-Headers")||"",/Authorization/i);
+ const denied=await worker.fetch(new Request("https://worker.test/api/v1/health/live",{method:"OPTIONS",headers:{Origin:"https://evil.example"}}),env);
+ assert.equal(denied.status,403);
+ assert.equal(denied.headers.get("Access-Control-Allow-Origin"),null);
+});

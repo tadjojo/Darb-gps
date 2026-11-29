@@ -36,3 +36,16 @@ test("NMEA adapter rejects credentials enrolled for another protocol",async()=>{
  const old=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({protocol:"json"}),{status:200});
  try{const res=await worker.fetch(new Request("https://worker.test/api/v1/device-gateway/ingest/nmea",{method:"POST",headers:auth,body:JSON.stringify({sentence:sentence("GPRMC,100000.00,A,3157.234,N,03554.123,E,10.0,90.0,251126,,,A")})}),env);assert.equal(res.status,400);}finally{globalThis.fetch=old;}
 });
+
+
+test("GT06 HTTPS adapter rejects credentials enrolled for a different protocol",async()=>{
+ const old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({protocol:"json",timezone_offset_minutes:0}),{status:200});};
+ try{const res=await worker.fetch(new Request("https://worker.test/api/v1/device-gateway/ingest/gt06",{method:"POST",headers:auth,body:JSON.stringify({frameHex:gt06Frame()})}),env);assert.equal(res.status,400);assert.equal(calls,1);}finally{globalThis.fetch=old;}
+});
+
+test("NMEA RMC adapter rejects invalid paired UTC timestamp without ingesting",async()=>{
+ const old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({protocol:"nmea",timezone_offset_minutes:0}),{status:200});};
+ try{const raw=sentence("GPRMC,100000.00,A,3157.234,N,03554.123,E,10.0,90.0,251126,,,A");const res=await worker.fetch(new Request("https://worker.test/api/v1/device-gateway/ingest/nmea",{method:"POST",headers:auth,body:JSON.stringify({sentence:raw,pairedUtcTimestamp:"not-a-date"})}),env);assert.equal(res.status,400);assert.equal(calls,0);}finally{globalThis.fetch=old;}
+});

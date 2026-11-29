@@ -58,8 +58,16 @@ BEGIN
   END;
 
   PERFORM set_config('request.jwt.claim.sub',viewer_id::text,false);
+  result := public.darb_api_list_organizations();
+  IF jsonb_array_length(result) <> 1 THEN RAISE EXCEPTION 'viewer should see only their member organization'; END IF;
   result := public.darb_api_list_vehicles((org->>'id')::uuid);
   IF jsonb_array_length(result) <> 1 THEN RAISE EXCEPTION 'viewer should list their assigned vehicle'; END IF;
+  PERFORM set_config('request.jwt.claim.sub',outsider_id::text,false);
+  BEGIN
+    PERFORM public.darb_api_list_vehicles((org->>'id')::uuid);
+    RAISE EXCEPTION 'outsider unexpectedly listed tenant vehicle';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   BEGIN
     PERFORM public.darb_api_ingest_mobile_location(vehicle_id,31.97,35.93,5,NULL,now(),gen_random_uuid(),NULL,5);
     RAISE EXCEPTION 'viewer unexpectedly ingested a location';

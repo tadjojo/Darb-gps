@@ -1,5 +1,6 @@
 -- Runs after the staged migration set is applied to the disposable PostgreSQL service.
--- CI regression note: tracker service-role block uses valid dollar-quoted DO $$ syntax.
+-- CI regression note: tracker service-role block uses valid dollar-quoted DO $ syntax.
+-- Added tracker profile and service-role ingestion assertions to this disposable test.
 \set ON_ERROR_STOP on
 INSERT INTO auth.users(id,email) VALUES
  ('00000000-0000-4000-8000-000000000001','owner@example.test'),

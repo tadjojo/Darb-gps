@@ -1,4 +1,5 @@
 -- Runs after the staged migration set is applied to the disposable PostgreSQL service.
+-- CI regression note: tracker service-role block uses valid dollar-quoted DO $$ syntax.
 \set ON_ERROR_STOP on
 INSERT INTO auth.users(id,email) VALUES
  ('00000000-0000-4000-8000-000000000001','owner@example.test'),
@@ -22,8 +23,7 @@ BEGIN
   result := public.darb_api_add_vehicle_member(vehicle_id,viewer_id,'viewer');
   IF result->>'status' <> 'active' THEN RAISE EXCEPTION 'viewer membership failed'; END IF;
 
-  result := public.darb_api_create_alert_rule(vehicle_id,'speed_limit','Speed limit',
-    jsonb_build_object('limitKmh',50),true);
+  result := public.darb_api_create_alert_rule(vehicle_id,'speed_limit','Speed limit',jsonb_build_object('limitKmh',50),true);
   IF result->>'id' IS NULL THEN RAISE EXCEPTION 'alert rule creation failed'; END IF;
 
   result := public.darb_api_enroll_mobile_device(vehicle_id);
@@ -39,7 +39,6 @@ BEGIN
 
   alerts := public.darb_api_list_alerts('open',vehicle_id,20);
   IF jsonb_array_length(alerts) < 1 THEN RAISE EXCEPTION 'speed-limit alert was not generated'; END IF;
-
   result := public.darb_api_list_organizations();
   IF jsonb_array_length(result) <> 1 THEN RAISE EXCEPTION 'organization list did not return caller organization'; END IF;
 
@@ -62,9 +61,7 @@ END $$;
 
 -- Service-role-only tracker ingestion: provisioning is authenticated; ingest is server-only.
 DO $$
-DECLARE
-  owner_id uuid := '00000000-0000-4000-8000-000000000001';
-  org_id uuid; vehicle_id uuid; tracker jsonb; result jsonb; hash text := repeat('a',64);
+DECLARE owner_id uuid := '00000000-0000-4000-8000-000000000001'; org_id uuid; vehicle_id uuid; tracker jsonb; result jsonb; hash text := repeat('a',64);
 BEGIN
   PERFORM set_config('request.jwt.claim.sub',owner_id::text,false);
   SELECT id INTO org_id FROM public.organizations WHERE created_by=owner_id ORDER BY created_at DESC LIMIT 1;
@@ -79,7 +76,6 @@ BEGIN
   END IF;
 END $$;
 
-
 -- Exercise the server-only tracker credential path under the actual service_role.
 SET ROLE service_role;
 DO $$
@@ -87,9 +83,7 @@ DECLARE profile jsonb; ingested jsonb; credential text := repeat('a',64);
 BEGIN
   profile := public.darb_api_get_gps_tracker_profile(credential);
   IF profile->>'protocol' <> 'json' THEN RAISE EXCEPTION 'tracker profile lookup failed'; END IF;
-  ingested := public.darb_api_ingest_gps_tracker(
-    credential,'json',31.955,35.915,18,NULL,now(),gen_random_uuid(),false
-  );
+  ingested := public.darb_api_ingest_gps_tracker(credential,'json',31.955,35.915,18,NULL,now(),gen_random_uuid(),false);
   IF coalesce((ingested->>'accepted')::boolean,false) IS NOT TRUE THEN
     RAISE EXCEPTION 'service-role tracker ingestion failed';
   END IF;

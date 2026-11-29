@@ -70,8 +70,13 @@ jobs:
           curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 120 "$preview_url/" -o /tmp/darb-preview.html
           test -s /tmp/darb-preview.html
           grep -Eiq '<title>[^<]*GPS[^<]*</title>' /tmp/darb-preview.html || { echo "Homepage HTML is reachable but expected GPS title was not found"; head -c 1000 /tmp/darb-preview.html; exit 1; }
-          for asset in app.js styles.css help/; do
-            curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 120 "$preview_url/$asset" -o "/tmp/darb-$asset"
+          for asset in app.js styles.css help/index.html; do
+            output_name="$(printf '%s' "$asset" | tr '/' '-')"
+            curl --fail --silent --show-error --connect-timeout 15 --max-time 45 --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 120 "$preview_url/$asset" -o "/tmp/darb-$output_name"
+            test -s "/tmp/darb-$output_name" || { echo "Empty asset: $asset"; exit 1; }
+          done
+          echo "Static dashboard preview and assets are responding: $preview_url"
+          #
             test -s "/tmp/darb-$asset" || { echo "Empty asset: $asset"; exit 1; }
           done
           echo "Static dashboard preview and assets are responding: $preview_url"

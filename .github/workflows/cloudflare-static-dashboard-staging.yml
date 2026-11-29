@@ -76,7 +76,3 @@ jobs:
             test -s "/tmp/darb-$output_name" || { echo "Empty asset: $asset"; exit 1; }
           done
           echo "Static dashboard preview and assets are responding: $preview_url"
-          #
-            test -s "/tmp/darb-$asset" || { echo "Empty asset: $asset"; exit 1; }
-          done
-          echo "Static dashboard preview and assets are responding: $preview_url"

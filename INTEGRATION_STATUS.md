@@ -42,6 +42,6 @@ Mobile GPS stream recovery and fix validation have been added at source level. R
 ## Cloudflare Free migration — staged security regression additions (2026-11-29)
 
 - PostgreSQL RPC integration fixture now asserts organization-level tenant isolation for an outsider tenant, member organization visibility, and outsider vehicle access denial.
-- Protocol adapter tests now assert rejection when a tracker credential is used with the wrong GT06 protocol and when NMEA paired UTC timestamps are invalid; the latter must be rejected before the profile RPC call.
+- Protocol adapter tests assert wrong-protocol tracker credential rejection, invalid NMEA paired UTC timestamp rejection before profile RPC, and CORS preflight allowlist behavior (configured frontend accepted; unlisted origin denied).
 - These are committed test-source changes. Their CI execution and staging/live database verification are pending; do not treat these additions as runtime-verified.
 - Production API base URL, production schema/data, and frontend Worker remain unchanged. Staging migration remains in the draft PR workflow; do not merge or switch app defaults until end-to-end verification.

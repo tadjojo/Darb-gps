@@ -77,3 +77,14 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - The fixture is intentionally a focused synthetic schema, not a complete Supabase Auth/PostgREST clone. Passing this workflow will prove the staged SQL executes and the covered PostgreSQL RPC flows work on PostgreSQL 16; it will not replace final Supabase platform integration testing.
 
 - **Verified pass:** [PostgreSQL integration run 46179307503](https://github.com/tadjojo/Darb-gps/actions/runs/46179307503) completed successfully. All 12 staged SQL migration files applied to a fresh PostgreSQL 16 service container, followed by passing SQL assertions for organization and vehicle creation, viewer membership, mobile enrollment, GPS ingest idempotency, speed-limit alert creation, organization listing, viewer write denial, and role grants. The disposable container was stopped and removed at job completion.
+
+
+## Verified staging deployment — 2026-11-29
+
+- GitHub Actions deployment run [46268021359](https://github.com/tadjojo/Darb-gps/actions/runs/46268021359) completed successfully on the development branch.
+- The workflow deployed `darb-gps-free-api-staging` to `https://darb-gps-free-api-staging.tadjojo.workers.dev`.
+- The workflow performed live HTTP checks against `/api/v1/health/live`, `/api/v1/health/ready`, and `/api/v1/health/database`; all three passed, including the Supabase REST database probe using the server-side service-role secret.
+- Worker test suite and Wrangler dry-run completed before deployment in the same job.
+- This proves staging deployment and health/database connectivity, not authenticated end-to-end validation of every API route or Flutter client workflow.
+- Production API URL, production frontend Worker, main branch, live Supabase schema, and PR #46 merge state remain unchanged.
+- Next gate: execute authenticated staging API contract tests against a dedicated test identity and isolated test organization/vehicle; do not use or mutate production customer data. Verify auth, organization/vehicle membership, mobile ingest/history, hardware credential lifecycle, and alert rules before any client cutover.

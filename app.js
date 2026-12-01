@@ -164,7 +164,7 @@
         token=data.accessToken;refreshToken=data.refreshToken;
         sessionStorage.setItem('darb_access',token);sessionStorage.setItem('darb_refresh',refreshToken);
         setConnection(true);closeModal('loginModal');$('signupForm').reset();
-        const loaded=await loadOrganizations();if(!loaded&&orgId){await loadVehicles();connectDarbRealtime();startAlertPolling();}else if(!loaded{startAlertPolling();}
+        const loaded=await loadOrganizations();if(!loaded&&orgId){await loadVehicles();connectDarbRealtime();startAlertPolling();}else if(!loaded){startAlertPolling();}
         return;
       }
       msg.textContent=data.message||'تم إنشاء الحساب. تحقق من بريدك لتأكيد الحساب.';

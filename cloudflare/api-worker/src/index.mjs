@@ -339,6 +339,33 @@ export default {
     }
 
     try {
+      if (url.pathname === "/api/v1/auth/signup" && request.method === "POST") {
+        const limited = await rateLimitResponse(env.AUTH_RATE_LIMIT, `signup:${rateLimitKeyForIp(request)}`, headers);
+        if (limited) return limited;
+        const body = await request.json().catch(() => null);
+        const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+        const password = body?.password;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+          return json({ message: "يرجى إدخال بريد إلكتروني صحيح" }, 400, headers);
+        }
+        if (typeof password !== "string" || password.length < 8 || password.length > 128) {
+          return json({ message: "يجب أن تكون كلمة المرور من 8 إلى 128 حرفاً" }, 400, headers);
+        }
+        const { response, body: auth } = await supabaseAuth(env, "/auth/v1/signup", { email, password });
+        if (!response.ok) {
+          const status = response.status === 429 ? 429 : 400;
+          return json({ message: status === 429 ? "محاولات التسجيل كثيرة. حاول لاحقاً." : "تعذر إنشاء الحساب. تحقق من البريد أو جرّب بريدًا آخر." }, status, headers);
+        }
+        const hasSession = Boolean(auth?.access_token && auth?.refresh_token);
+        return json({
+          userId: auth?.user?.id || null,
+          accessToken: hasSession ? auth.access_token : null,
+          refreshToken: hasSession ? auth.refresh_token : null,
+          emailConfirmationRequired: !hasSession,
+          message: hasSession ? "تم إنشاء الحساب بنجاح." : "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد الحساب ثم سجّل الدخول.",
+        }, 201, headers);
+      }
+
       if (url.pathname === "/api/v1/auth/login" && request.method === "POST") {
         const limited = await rateLimitResponse(env.AUTH_RATE_LIMIT, `login:${rateLimitKeyForIp(request)}`, headers);
         if (limited) return limited;

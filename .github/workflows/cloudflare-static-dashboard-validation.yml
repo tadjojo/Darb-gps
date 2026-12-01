@@ -27,7 +27,7 @@ jobs:
           test -s dashboard-help.html
           grep -q 'styles.css' index.html
           grep -q 'app.js' index.html
-          grep -q 'help/' index.html
+          grep -q 'help.html' index.html
           grep -q 'orgSelect' index.html
           grep -q 'refreshOrganizations' index.html
           grep -q 'loadOrganizations' app.js
@@ -37,9 +37,8 @@ jobs:
         run: |
           mkdir -p dist-web
           cp index.html app.js styles.css dist-web/
-          mkdir -p dist-web/help
-          cp dashboard-help.html dist-web/help/index.html
+          cp dashboard-help.html dist-web/help.html
           test -s dist-web/index.html
           test -s dist-web/app.js
           test -s dist-web/styles.css
-          test -s dist-web/help/index.html
+          test -s dist-web/help.html

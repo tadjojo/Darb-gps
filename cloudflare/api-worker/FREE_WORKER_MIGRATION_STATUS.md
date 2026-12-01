@@ -120,3 +120,12 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - Added signup form to the staging dashboard with password confirmation and email-confirmation messaging. When Supabase returns a session, the web UI logs in and continues to organization setup; otherwise it prompts for email confirmation and then login.
 - Added Worker tests for signup input validation, proxying the Supabase signup call, token-return session case, and confirmation-required case.
 - New implementation is on the development branch only and awaits current CI plus staging deployments/smoke tests. Supabase email confirmation configuration is not changed by this code; if confirmation is enabled, users must confirm their email before login.
+
+
+## Signup fix deployed to staging — 2026-12-01
+
+- Worker signup route and email signup UI are deployed to staging.
+- Worker validation (tests + bundle) passed; API staging deployment, configuration secret setup, and liveness/readiness smoke tests passed at commit `0b572ff6b9addf3f5873d56185edb08dff5f5363`.
+- Pages staging deployment and smoke checks passed at the same commit, including homepage, JavaScript/CSS, and new `guide.html` content verification. The prior `help.html` asset was intermittently empty in the Pages preview; staging route and workflow now use `guide.html`, and Pages/Worker deploys are serialized.
+- Signup can create email accounts via Supabase Auth. If email confirmation is enabled in the project, the UI instructs the user to confirm before login. Supabase Auth configuration was not changed.
+- CI validates route logic and UI wiring, but a direct end-to-end signup with a real email has not been run from this environment; external DNS/network access for direct probing is unavailable here.

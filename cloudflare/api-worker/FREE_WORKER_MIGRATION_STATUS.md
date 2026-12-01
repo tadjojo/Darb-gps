@@ -111,3 +111,12 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - Production API smoke run [46655978854](https://github.com/tadjojo/Darb-gps/actions/runs/46655978854): success; health/readiness, anonymous authorization rejection, invalid tracker credential rejection, login endpoint reachability, alert-route protections, and CORS preflight checks passed. These are smoke checks, not proof of authenticated business-flow acceptance.
 - PR #46 remains open, draft, and unmerged. Production worker, production API base URL, and live schema remain untouched.
 - Next work: isolated authenticated integration/contract tests for organization and vehicle permission boundaries, mobile device enrollment/location/history, hardware credential lifecycle, and alerts. Avoid mutations against the linked production Supabase project; continue synthetic fixtures and disposable PostgreSQL integration coverage until isolated staging DB is available.
+
+
+## Signup gap discovered and fixed — 2026-12-01
+
+- Staging dashboard previously exposed login only; no public signup route or UI existed, which explained why testers could not create accounts.
+- Added rate-limited `POST /api/v1/auth/signup` Worker route, email validation, password length bounds (8–128 chars), safe upstream error messages, and response support for either immediate session tokens or email-confirmation-required state.
+- Added signup form to the staging dashboard with password confirmation and email-confirmation messaging. When Supabase returns a session, the web UI logs in and continues to organization setup; otherwise it prompts for email confirmation and then login.
+- Added Worker tests for signup input validation, proxying the Supabase signup call, token-return session case, and confirmation-required case.
+- New implementation is on the development branch only and awaits current CI plus staging deployments/smoke tests. Supabase email confirmation configuration is not changed by this code; if confirmation is enabled, users must confirm their email before login.

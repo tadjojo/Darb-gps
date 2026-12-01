@@ -98,3 +98,16 @@ Create an isolated Supabase development branch only after the user explicitly ap
 - Web validation, Web Checks, static dashboard validation, and the legacy Production API Smoke Test also completed successfully in the same commit's workflow batch. The legacy smoke test is only a baseline check; it does not validate the Cloudflare Worker API routes.
 - iOS simulator run [46270716497](https://github.com/tadjojo/Darb-gps/actions/runs/46270716497) had passed Dart analysis and Flutter tests; the simulator build was still running when this note was recorded. Do not mark iOS build complete until the workflow reports success.
 - These CI checks do not close the authenticated staging API / Flutter end-to-end gate. Staging still points at the existing Supabase project; do not create or mutate test organizations/devices there. Continue with mock-based contract coverage and the disposable PostgreSQL harness until a genuinely isolated zero-cost test database is available.
+
+
+## Verified CI and staging deployment — 2026-12-01
+
+- Current branch head: `bf98ae99389e28f32992f1c86d266a9ea9ec7d8`.
+- Cloudflare Worker Validation run [46655978950](https://github.com/tadjojo/Darb-gps/actions/runs/46655978950): success; Worker tests and Wrangler bundle validation passed.
+- API staging deployment run [46655972885](https://github.com/tadjojo/Darb-gps/actions/runs/46655972885): success; Worker deployed to `https://darb-gps-free-api-staging.tadjojo.workers.dev`; liveness and configuration-readiness smoke tests passed.
+- Pages staging deployment run [46655972853](https://github.com/tadjojo/Darb-gps/actions/runs/46655972853): success; homepage, `app.js`, `styles.css`, and `help.html` returned non-empty HTTP responses at `https://staging.darb-gps-web-staging.pages.dev`.
+- Android CI run [46655978755](https://github.com/tadjojo/Darb-gps/actions/runs/46655978755): success; analysis, tests, debug APK build and artifact upload completed.
+- iOS CI run [46655978909](https://github.com/tadjojo/Darb-gps/actions/runs/46655978909): success; analysis, tests, simulator build and artifact upload completed.
+- Production API smoke run [46655978854](https://github.com/tadjojo/Darb-gps/actions/runs/46655978854): success; health/readiness, anonymous authorization rejection, invalid tracker credential rejection, login endpoint reachability, alert-route protections, and CORS preflight checks passed. These are smoke checks, not proof of authenticated business-flow acceptance.
+- PR #46 remains open, draft, and unmerged. Production worker, production API base URL, and live schema remain untouched.
+- Next work: isolated authenticated integration/contract tests for organization and vehicle permission boundaries, mobile device enrollment/location/history, hardware credential lifecycle, and alerts. Avoid mutations against the linked production Supabase project; continue synthetic fixtures and disposable PostgreSQL integration coverage until isolated staging DB is available.

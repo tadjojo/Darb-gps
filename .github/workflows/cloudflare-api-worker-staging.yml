@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: darb-gps-api-staging
+  cancel-in-progress: false
+
 jobs:
   validate-and-deploy:
     if: github.event_name == 'push' || inputs.confirm_staging_deploy == true

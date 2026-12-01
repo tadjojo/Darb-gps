@@ -91,6 +91,36 @@ test("unmigrated API routes are explicit and not falsely successful", async () =
   assert.equal(payload.status, "not_implemented");
 });
 
+test("signup validates email and password before contacting Supabase", async () => {
+  const originalFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("{}", { status: 200 }); };
+  try {
+    const badEmail = await worker.fetch(new Request("https://worker.test/api/v1/auth/signup", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email:"not-an-email",password:"strongpassword"}) }), env);
+    assert.equal(badEmail.status,400);
+    const shortPassword = await worker.fetch(new Request("https://worker.test/api/v1/auth/signup", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({email:"new@example.test",password:"short"}) }), env);
+    assert.equal(shortPassword.status,400); assert.equal(calls,0);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("signup proxies email registration and returns session tokens when confirmation is disabled", async () => {
+  const originalFetch=globalThis.fetch; let url="",headers,payload;
+  globalThis.fetch=async(input,init={})=>{url=String(input);headers=new Headers(init.headers);payload=JSON.parse(init.body||"{}");return new Response(JSON.stringify({user:{id:"user-1"},access_token:"access",refresh_token:"refresh"}),{status:200});};
+  try {
+    const res=await worker.fetch(new Request("https://worker.test/api/v1/auth/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:" New@Example.Test ",password:"strongpassword"})}),env);
+    assert.equal(res.status,201);assert.equal(new URL(url).pathname,"/auth/v1/signup");assert.equal(headers.get("apikey"),env.SUPABASE_PUBLISHABLE_KEY);
+    assert.deepEqual(payload,{email:"new@example.test",password:"strongpassword"});
+    assert.deepEqual(await res.json(),{userId:"user-1",accessToken:"access",refreshToken:"refresh",emailConfirmationRequired:false,message:"تم إنشاء الحساب بنجاح."});
+  } finally {globalThis.fetch=originalFetch;}
+});
+
+test("signup reports email confirmation required when Supabase returns no session", async () => {
+  const originalFetch=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({user:{id:"user-2"}}),{status:200});
+  try {
+    const res=await worker.fetch(new Request("https://worker.test/api/v1/auth/signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"confirm@example.test",password:"strongpassword"})}),env);
+    assert.equal(res.status,201);const data=await res.json();assert.equal(data.emailConfirmationRequired,true);assert.equal(data.accessToken,null);assert.equal(data.refreshToken,null);
+  } finally {globalThis.fetch=originalFetch;}
+});
+
 test("login validates required fields before contacting Supabase", async () => {
   const res = await worker.fetch(new Request("https://worker.test/api/v1/auth/login", {
     method: "POST",

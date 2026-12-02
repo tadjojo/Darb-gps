@@ -564,3 +564,5 @@ function connectDarbRealtime() {
   });
   document.addEventListener('DOMContentLoaded',start);
 })();
+
+// Staging refresh marker: account identity and organization-aware vehicle flow.

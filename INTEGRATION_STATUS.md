@@ -37,3 +37,11 @@ An optional authenticated line-oriented NMEA TCP listener was added. It is disab
 ## Phase 13 update (2026-11-06)
 
 Mobile GPS stream recovery and fix validation have been added at source level. Retry backoff: 2/4/8/16/32/60 seconds. User stop invalidates the tracking generation and cancels retry. This is not process-death recovery. Flutter analyze/build and device tests remain outstanding because Flutter/Dart tooling is unavailable in the current environment.
+
+
+## Cloudflare Free migration — staged security regression additions (2026-11-29)
+
+- PostgreSQL RPC integration fixture now asserts organization-level tenant isolation for an outsider tenant, member organization visibility, and outsider vehicle access denial.
+- Protocol adapter tests assert wrong-protocol tracker credential rejection, invalid NMEA paired UTC timestamp rejection before profile RPC, and CORS preflight allowlist behavior (configured frontend accepted; unlisted origin denied).
+- These are committed test-source changes. Their CI execution and staging/live database verification are pending; do not treat these additions as runtime-verified.
+- Production API base URL, production schema/data, and frontend Worker remain unchanged. Staging migration remains in the draft PR workflow; do not merge or switch app defaults until end-to-end verification.

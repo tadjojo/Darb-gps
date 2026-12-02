@@ -1,0 +1,78 @@
+name: DARB GPS PostgreSQL RPC integration (free local service)
+
+on:
+  push:
+    branches:
+      - cloudflare-free-api-migration-next
+    paths:
+      - "supabase/migrations/**"
+      - "cloudflare/api-worker/test/fixtures/**"
+      - ".github/workflows/postgres-rpc-integration.yml"
+  pull_request:
+    branches:
+      - cloudflare-free-api-migration-next
+    paths:
+      - "supabase/migrations/**"
+      - "cloudflare/api-worker/test/fixtures/**"
+      - ".github/workflows/postgres-rpc-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-rpc-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: darb_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d darb_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGDATABASE: darb_test
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Bootstrap disposable DARB schema
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/api-worker/test/fixtures/postgres-base-schema.sql
+      - name: Apply staged Cloudflare RPC migrations in order
+        shell: bash
+        run: |
+          set -euo pipefail
+          migrations=(
+            supabase/migrations/20261125175130_add_private_alert_fk_indexes.sql
+            supabase/migrations/20261125175330_add_cloudflare_organization_vehicle_rpcs.sql
+            supabase/migrations/20261125175630_add_cloudflare_mobile_tracking_rpcs.sql
+            supabase/migrations/20261125175900_add_cloudflare_location_history_rpc.sql
+            supabase/migrations/20261125180000_add_cloudflare_gps_tracker_admin_rpcs.sql
+            supabase/migrations/20261125180200_add_cloudflare_tracker_ingestion_rpcs.sql
+            supabase/migrations/20261125180300_add_cloudflare_tracker_profile_rpc.sql
+            supabase/migrations/20261125180400_add_cloudflare_vehicle_membership_rpcs.sql
+            supabase/migrations/20261125180500_add_cloudflare_alert_api_and_evaluation.sql
+            supabase/migrations/20261125180600_integrate_alert_evaluation_into_ingest.sql
+            supabase/migrations/20261126060000_add_cloudflare_org_latest_locations_rpc.sql
+            supabase/migrations/20261126061000_add_cloudflare_organization_list_rpc.sql
+          )
+          for migration in "${migrations[@]}"; do
+            echo "::group::Apply ${migration}"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+            echo "::endgroup::"
+          done
+      - name: Verify tenant isolation, tracking, idempotency, alerts, and grants
+        run: psql -v ON_ERROR_STOP=1 -f cloudflare/api-worker/test/fixtures/rpc-integration.sql

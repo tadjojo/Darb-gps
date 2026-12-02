@@ -10,7 +10,7 @@
   ];
   let vehicles = [...demoVehicles], mapA, mapB, markers = [], routeLayer = null, routeMarkers = [], alertCount = 0, alertKnownIds = new Set(), alertBaselineReady = false, alertPollBusy = false, alertPollTimer = null, token = sessionStorage.getItem('darb_access') || '', refreshToken = sessionStorage.getItem('darb_refresh') || '', refreshPromise = null, socketRefreshInProgress = false;
   let liveLocationPollTimer = null, liveLocationPollBusy = false;
-  let apiBase = localStorage.getItem('darb_api') || 'https://darb-gps-new.tadjojo.workers.dev/api/v1', orgId = localStorage.getItem('darb_org') || '', isEnglish = false;
+  let apiBase = localStorage.getItem('darb_api') || 'https://darb-gps-new.tadjojo.workers.dev/api/v1', orgId = localStorage.getItem('darb_org') || '', isEnglish = false, accountLabel = sessionStorage.getItem('darb_account_label') || '';
   const statusText = {moving:'تتحرك',stopped:'متوقفة',offline:'غير متصلة'};
   const vehicleRow = v => `<tr><td><div class="vehicle-cell"><span class="vehicle-icon">▰</span>${escapeHtml(v.name)}</div></td><td dir="ltr">${escapeHtml(v.plate || '—')}</td><td>${escapeHtml(v.driver || '—')}</td><td><span class="status ${v.status}">${statusText[v.status] || 'غير معروف'}</span></td><td>${escapeHtml(v.updated || '—')}</td>${v.id?.startsWith('demo-')?'':'<td></td>'}</tr>`;
   function escapeHtml(s){return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -24,7 +24,7 @@
       if(selector){const selected=selector.value;selector.innerHTML=options;selector.value=selected;}
     });
   }
-  function setConnection(online){$('connectionState').classList.toggle('online',online);$('connectionState').innerHTML=online?'<i></i> متصل بالخادم':'<i></i> وضع العرض التجريبي';$('demoNotice').style.display=online?'none':'flex';$('profileName').textContent=online?'مستخدم مسجل':'مستخدم تجريبي';$('profileRole').textContent=online?'متصل بالخادم':'وضع العرض';$('loginBtn').style.display=online?'none':'inline-block';$('logoutBtn').style.display=online?'block':'none';}
+  function setConnection(online){$('connectionState').classList.toggle('online',online);$('connectionState').innerHTML=online?'<i></i> متصل بالخادم':'<i></i> وضع العرض التجريبي';$('demoNotice').style.display=online?'none':'flex';const label=online?(accountLabel||'مستخدم مسجل'):'مستخدم تجريبي';$('profileName').textContent=label;$('profileRole').textContent=online?'متصل بالخادم':'وضع العرض';if($('topProfileName'))$('topProfileName').textContent=label;if($('topProfileAvatar'))$('topProfileAvatar').textContent=(label.trim().charAt(0)||'د').toUpperCase();$('topProfile')?.classList.toggle('authenticated',online);$('loginBtn').style.display=online?'none':'inline-block';$('logoutBtn').style.display=online?'block':'none';}
   function initMap(id){if(!window.L||!$(id))return null;const map=L.map(id,{scrollWheelZoom:false}).setView([31.95,35.91],8);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);return map;}
   function drawMarkers(){if(!window.L)return;[mapA,mapB].filter(Boolean).forEach(map=>{markers.filter(x=>x.map===map).forEach(x=>map.removeLayer(x.marker));markers=markers.filter(x=>x.map!==map);vehicles.forEach(v=>{if(!Number.isFinite(Number(v.lat))||!Number.isFinite(Number(v.lng)))return;const color=v.status==='moving'?'#159b70':v.status==='stopped'?'#d99522':'#8b97a8';const marker=L.circleMarker([v.lat,v.lng],{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(map).bindPopup(`<b>${escapeHtml(v.name)}</b><br>${statusText[v.status]||''}<br>${escapeHtml(v.updated||'')}`);markers.push({map,marker});});});}
   function updateStats(){ $('statVehicles').textContent=vehicles.length; $('statMoving').textContent=vehicles.filter(v=>v.status==='moving').length; $('statStopped').textContent=vehicles.filter(v=>v.status==='stopped').length; $('statAlerts').textContent=alertCount; }
@@ -143,7 +143,7 @@
     renderVehicles();updateStats();drawMarkers();
   }
   function openModal(id){$(id).classList.add('open');$(id).setAttribute('aria-hidden','false');}function closeModal(id){$(id).classList.remove('open');$(id).setAttribute('aria-hidden','true');}
-  async function login(e){e.preventDefault();$('loginMessage').textContent='جارٍ تسجيل الدخول…';try{const data=await api('/auth/login',{method:'POST',body:JSON.stringify({identifier:$('identifier').value.trim(),password:$('password').value})});token=data.accessToken;refreshToken=data.refreshToken;sessionStorage.setItem('darb_access',token);sessionStorage.setItem('darb_refresh',refreshToken);setConnection(true);closeModal('loginModal');const loadedOrgs=await loadOrganizations();if(!loadedOrgs&&orgId){await loadVehicles();connectDarbRealtime();startAlertPolling();}else if(!loadedOrgs){startAlertPolling();} $('loginForm').reset();}catch(err){$('loginMessage').textContent=err.message;}}
+  async function login(e){e.preventDefault();$('loginMessage').textContent='جارٍ تسجيل الدخول…';try{const identifier=$('identifier').value.trim();const data=await api('/auth/login',{method:'POST',body:JSON.stringify({identifier,password:$('password').value})});token=data.accessToken;refreshToken=data.refreshToken;accountLabel=identifier;sessionStorage.setItem('darb_account_label',accountLabel);sessionStorage.setItem('darb_access',token);sessionStorage.setItem('darb_refresh',refreshToken);setConnection(true);closeModal('loginModal');const loadedOrgs=await loadOrganizations();if(!loadedOrgs&&orgId){await loadVehicles();connectDarbRealtime();startAlertPolling();}else if(!loadedOrgs){startAlertPolling();} $('loginForm').reset();}catch(err){$('loginMessage').textContent=err.message;}}
   function switchAuthMode(mode){
     const signup=mode==='signup';
     $('loginForm').style.display=signup?'none':'block';
@@ -161,8 +161,8 @@
     try{
       const data=await api('/auth/signup',{method:'POST',body:JSON.stringify({email,password})});
       if(data.accessToken&&data.refreshToken){
-        token=data.accessToken;refreshToken=data.refreshToken;
-        sessionStorage.setItem('darb_access',token);sessionStorage.setItem('darb_refresh',refreshToken);
+        token=data.accessToken;refreshToken=data.refreshToken;accountLabel=email;
+        sessionStorage.setItem('darb_account_label',accountLabel);sessionStorage.setItem('darb_access',token);sessionStorage.setItem('darb_refresh',refreshToken);
         setConnection(true);closeModal('loginModal');$('signupForm').reset();
         const loaded=await loadOrganizations();if(!loaded&&orgId){await loadVehicles();connectDarbRealtime();startAlertPolling();}else if(!loaded){startAlertPolling();}
         return;
@@ -175,7 +175,7 @@
   async function logout(){try{if(token&&refreshToken)await api('/auth/logout',{method:'POST',body:JSON.stringify({refreshToken})});}catch(error){console.warn('Server logout did not complete; clearing local session.',error);}if(alertPollTimer){clearInterval(alertPollTimer);alertPollTimer=null;}alertKnownIds.clear();alertBaselineReady=false;if (darbSocket) {
   darbSocket.disconnect();
   darbSocket = null;
-}stopLiveLocationPolling();token='';refreshToken='';alertCount=0;sessionStorage.removeItem('darb_access');sessionStorage.removeItem('darb_refresh');vehicles=[...demoVehicles];renderVehicles();updateStats();drawMarkers();setConnection(false);}
+}stopLiveLocationPolling();token='';refreshToken='';accountLabel='';alertCount=0;sessionStorage.removeItem('darb_account_label');sessionStorage.removeItem('darb_access');sessionStorage.removeItem('darb_refresh');vehicles=[...demoVehicles];renderVehicles();updateStats();drawMarkers();setConnection(false);}
   async function createOrganization(){
     const name=$('orgName').value.trim();
     const msg=$('settingsMessage');
@@ -263,7 +263,7 @@
       await loadGpsDevices();
     }catch(error){msg.textContent='تعذر تسجيل الجهاز: '+error.message;}
   }
-  async function addVehicle(e){e.preventDefault();$('vehicleMessage').textContent='';if(!token||!orgId){$('vehicleMessage').textContent='سجّل الدخول وحدد معرّف المؤسسة أولاً.';return;}try{await api(`/organizations/${encodeURIComponent(orgId)}/vehicles`,{method:'POST',body:JSON.stringify({displayName:$('vehicleName').value.trim(),registrationNumber:$('vehiclePlate').value.trim()})});$('vehicleMessage').textContent='تم إرسال طلب إضافة المركبة.';await loadVehicles();setTimeout(()=>closeModal('vehicleModal'),700);}catch(err){$('vehicleMessage').textContent=err.message;}}
+  async function addVehicle(e){e.preventDefault();const msg=$('vehicleMessage');msg.textContent='';if(!token){msg.textContent='سجّل الدخول أولاً لإضافة مركبة.';openModal('loginModal');return;}if(!orgId){msg.textContent='جارٍ التحقق من المؤسسات المرتبطة بحسابك…';const loaded=await loadOrganizations();if(!loaded){msg.textContent='تعذر تحميل المؤسسات. انتقل إلى الإعدادات وافحص الاتصال ثم أعد المحاولة.';return;}if(!orgId){closeModal('vehicleModal');showPage('settings');$('settingsMessage').textContent='لا توجد مؤسسة مرتبطة بحسابك. أدخل اسم المؤسسة وأنشئها أولاً، ثم أضف المركبة.';$('orgName')?.focus();return;}}try{await api(`/organizations/${encodeURIComponent(orgId)}/vehicles`,{method:'POST',body:JSON.stringify({displayName:$('vehicleName').value.trim(),registrationNumber:$('vehiclePlate').value.trim()})});msg.textContent='تمت إضافة المركبة بنجاح.';await loadVehicles();setTimeout(()=>closeModal('vehicleModal'),700);}catch(err){msg.textContent='تعذر إضافة المركبة: '+err.message;}}
   function localDateTimeValue(date){
     const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
     return local.toISOString().slice(0,16);
